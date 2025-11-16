@@ -1,0 +1,53 @@
+project {
+    name = "hello-world"
+    version = "1.0.0"
+    description = "A simple hello world example"
+    authors = ["Example User <user@example.com>"]
+    language = "river"
+    source_dirs = ["src"]
+    output_dir = "build"
+}
+
+dependencies {
+    "std" "1.0.0"
+}
+
+tasks {
+    build {
+        description = "Build the hello world application"
+        commands = [
+            { action = "compile", inputs = ["src/main.river"], outputs = ["build/hello"] }
+        ]
+        parallel = false
+    }
+    
+    run {
+        description = "Run the hello world application"
+        commands = [
+            { action = "execute", args = ["build/hello"] }
+        ]
+        depends_on = ["build"]
+    }
+    
+    test {
+        description = "Run tests"
+        commands = [
+            { action = "execute", args = ["build/test_runner"] }
+        ]
+        depends_on = ["build"]
+    }
+}
+
+testing {
+    framework = "river-test"
+    test_dirs = ["test"]
+    parallel = false
+    timeout = 10
+    coverage = false
+}
+
+packaging {
+    format = "zip"
+    include = ["build/hello", "README.md"]
+    exclude = []
+}

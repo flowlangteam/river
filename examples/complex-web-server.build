@@ -1,0 +1,165 @@
+project {
+    name = "web-server"
+    version = "2.1.0"
+    description = "A high-performance web server"
+    authors = [
+        "Web Team Lead <lead@company.com>",
+        "Backend Developer <backend@company.com>"
+    ]
+    language = "river"
+    source_dirs = ["src", "handlers", "middleware"]
+    output_dir = "dist"
+}
+
+dependencies {
+    "std" "1.0.0"
+    "http" "3.2.0"
+    "json" "2.5.0"
+    "database" "4.1.0"
+    "auth" "1.8.0"
+    "logging" "2.0.0"
+}
+
+tasks {
+    compile {
+        description = "Compile all server components"
+        commands = [
+            { 
+                action = "compile", 
+                inputs = ["src/**", "handlers/**", "middleware/**"], 
+                outputs = ["dist/server"] 
+            }
+        ]
+        parallel = true
+        env = { "OPTIMIZATION_LEVEL" = "3" }
+    }
+    
+    build-assets {
+        description = "Build static assets"
+        commands = [
+            { action = "copy", inputs = ["assets/**"], outputs = ["dist/static/**"] },
+            { action = "custom", args = ["minify-css", "dist/static/css"] },
+            { action = "custom", args = ["optimize-images", "dist/static/images"] }
+        ]
+        parallel = true
+    }
+    
+    build {
+        description = "Build the complete web server"
+        depends_on = ["compile", "build-assets"]
+        parallel = false
+    }
+    
+    test-unit {
+        description = "Run unit tests"
+        commands = [
+            { action = "execute", args = ["dist/unit_test_runner"] }
+        ]
+        depends_on = ["compile"]
+        parallel = true
+    }
+    
+    test-integration {
+        description = "Run integration tests"
+        commands = [
+            { action = "execute", args = ["dist/integration_test_runner"] }
+        ]
+        depends_on = ["build"]
+        parallel = false
+        env = { "TEST_DATABASE_URL" = "postgres://test:test@localhost/test_db" }
+    }
+    
+    test {
+        description = "Run all tests"
+        depends_on = ["test-unit", "test-integration"]
+        parallel = false
+    }
+    
+    dev-server {
+        description = "Start development server with hot reload"
+        commands = [
+            { 
+                action = "execute", 
+                args = ["dist/server", "--dev", "--watch", "src"] 
+            }
+        ]
+        depends_on = ["build"]
+        env = { 
+            "ENVIRONMENT" = "development",
+            "LOG_LEVEL" = "debug"
+        }
+    }
+    
+    benchmark {
+        description = "Run performance benchmarks"
+        commands = [
+            { action = "execute", args = ["dist/benchmark_runner"] },
+            { action = "custom", args = ["wrk", "-t4", "-c100", "-d30s", "http://localhost:8080"] }
+        ]
+        depends_on = ["build"]
+    }
+    
+    deploy-staging {
+        description = "Deploy to staging environment"
+        commands = [
+            { action = "custom", args = ["docker", "build", "-t", "web-server:staging", "."] },
+            { action = "custom", args = ["docker", "push", "registry.company.com/web-server:staging"] },
+            { action = "custom", args = ["kubectl", "apply", "-f", "k8s/staging.yaml"] }
+        ]
+        depends_on = ["test"]
+        env = { "DEPLOY_ENV" = "staging" }
+    }
+    
+    deploy-production {
+        description = "Deploy to production environment"
+        commands = [
+            { action = "custom", args = ["docker", "build", "-t", "web-server:latest", "."] },
+            { action = "custom", args = ["docker", "push", "registry.company.com/web-server:latest"] },
+            { action = "custom", args = ["kubectl", "apply", "-f", "k8s/production.yaml"] }
+        ]
+        depends_on = ["test", "benchmark"]
+        env = { "DEPLOY_ENV" = "production" }
+    }
+    
+    security-scan {
+        description = "Run security vulnerability scan"
+        commands = [
+            { action = "custom", args = ["river-security-scan", "dist/server"] },
+            { action = "custom", args = ["npm", "audit", "--audit-level", "high"] }
+        ]
+        depends_on = ["build"]
+    }
+}
+
+testing {
+    framework = "river-web-test"
+    test_dirs = ["test/unit", "test/integration", "test/e2e"]
+    parallel = true
+    timeout = 300
+    coverage = true
+}
+
+packaging {
+    format = "native"
+    include = [
+        "dist/server",
+        "dist/static/**",
+        "config/**",
+        "migrations/**",
+        "README.md",
+        "LICENSE",
+        "CHANGELOG.md"
+    ]
+    exclude = [
+        "**/*.log",
+        "**/.env",
+        "**/*.tmp",
+        "test/**",
+        "benchmarks/**"
+    ]
+    metadata = {
+        "maintainer" = "Web Team <web-team@company.com>",
+        "homepage" = "https://company.com/web-server",
+        "repository" = "https://github.com/company/web-server"
+    }
+}
